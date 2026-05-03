@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Facebook Cookie → 比特浏览器 JSON</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Microsoft YaHei", sans-serif;
+    background: #0f172a;
+    color: #e2e8f0;
+    min-height: 100vh;
+    padding: 24px;
+  }
+  .container { max-width: 1080px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 22px; font-weight: 600; }
+  .sub { color: #94a3b8; font-size: 13px; margin-bottom: 18px; }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .panel {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 14px;
+    display: flex; flex-direction: column;
+  }
+  .panel-title {
+    font-size: 13px; font-weight: 600; color: #cbd5e1;
+    margin-bottom: 8px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  textarea {
+    width: 100%;
+    min-height: 340px;
+    resize: vertical;
+    background: #0f172a; color: #e2e8f0;
+    border: 1px solid #334155; border-radius: 6px; padding: 10px;
+    font: 12.5px/1.55 ui-monospace, "SFMono-Regular", Consolas, monospace;
+    outline: none;
+  }
+  textarea:focus { border-color: #3b82f6; }
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    margin: 14px 0 8px;
+  }
+  button {
+    background: #3b82f6; color: #fff; border: none;
+    border-radius: 6px; padding: 8px 14px;
+    font-size: 13px; font-weight: 500;
+    cursor: pointer; transition: background .15s;
+  }
+  button:hover { background: #2563eb; }
+  button.ghost { background: #334155; }
+  button.ghost:hover { background: #475569; }
+  .options {
+    display: flex; flex-wrap: wrap;
+    gap: 10px 18px;
+    font-size: 13px; color: #cbd5e1;
+    margin-bottom: 10px;
+    padding: 10px 12px;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 8px;
+  }
+  .options label { cursor: pointer; user-select: none; }
+  .options input[type=checkbox] { vertical-align: middle; margin-right: 4px; }
+  .options select, .options input[type=text] {
+    background: #0f172a; color: #e2e8f0;
+    border: 1px solid #334155; border-radius: 4px;
+    padding: 3px 6px; font-size: 12px;
+    margin-left: 4px;
+  }
+  .status {
+    min-height: 18px; font-size: 12px; color: #22c55e; margin-top: 4px;
+  }
+  .status.err { color: #ef4444; }
+  .meta { font-size: 12px; color: #64748b; }
+  details {
+    margin-top: 14px;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: #cbd5e1;
+  }
+  details summary { cursor: pointer; font-weight: 600; color: #e2e8f0; }
+  details ol { padding-left: 20px; line-height: 1.7; }
+  code {
+    background: #0f172a;
+    padding: 1px 5px; border-radius: 3px;
+    font-size: 12px; color: #fbbf24;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Facebook Cookie → 比特浏览器 JSON</h1>
+  <div class="sub">把 <code>c_user=...; xs=...</code> 字符串转换成比特浏览器可直接导入的 JSON 数组格式。</div>
+
+  <div class="options">
+    <label>Domain：
+      <select id="preset">
+        <option value=".facebook.com">.facebook.com（脸书）</option>
+        <option value=".instagram.com">.instagram.com</option>
+        <option value=".twitter.com">.twitter.com</option>
+        <option value=".x.com">.x.com</option>
+        <option value="__custom__">自定义…</option>
+      </select>
+      <input type="text" id="customDomain" placeholder=".example.com" style="display:none;width:150px">
+    </label>
+    <label>SameSite：
+      <select id="sameSite">
+        <option value="no_restriction">no_restriction</option>
+        <option value="lax">lax</option>
+        <option value="strict">strict</option>
+        <option value="unspecified">unspecified</option>
+      </select>
+    </label>
+    <label>有效期（天）：
+      <input type="text" id="days" value="365" style="width:60px">
+    </label>
+    <label><input type="checkbox" id="secure" checked>secure</label>
+    <label><input type="checkbox" id="autoHttpOnly" checked>智能 httpOnly</label>
+    <label><input type="checkbox" id="pretty" checked>美化输出</label>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="panel-title">
+        <span>输入 Cookie 字符串</span>
+        <span class="meta" id="inMeta">0 条</span>
+      </div>
+      <textarea id="input" spellcheck="false"
+        placeholder="粘贴如：c_user=xxxxxxxxxxxx; xs=xxxxxxxxxxxxxxxx"></textarea>
+    </div>
+    <div class="panel">
+      <div class="panel-title">
+        <span>输出 JSON（可直接导入比特浏览器）</span>
+        <span class="meta" id="outMeta"></span>
+      </div>
+      <textarea id="output" spellcheck="false" readonly></textarea>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button id="convert">生成 JSON</button>
+    <button id="copy" class="ghost">复制结果</button>
+    <button id="download" class="ghost">下载 .json</button>
+    <button id="clear" class="ghost">清空</button>
+  </div>
+  <div class="status" id="status"></div>
+
+  <details>
+    <summary>导入到比特浏览器的步骤</summary>
+    <ol>
+      <li>在本页粘贴 Cookie 字符串 → 点击 <b>生成 JSON</b> → <b>复制结果</b>。</li>
+      <li>打开比特浏览器客户端 → 浏览器窗口列表。</li>
+      <li>右键目标窗口 → <b>修改窗口</b> → 找到 <b>"Cookie"</b> 字段。</li>
+      <li>粘贴刚才复制的 JSON → 保存即可。</li>
+      <li>也可以在启动窗口后，点击窗口内的 <b>"导入 Cookie"</b> 按钮，粘贴 JSON 并确定。</li>
+    </ol>
+    <div style="color:#94a3b8;margin-top:8px">
+      说明：输出格式是 Chrome 标准 Cookie JSON（与 EditThisCookie 相同），
+      包含 <code>domain / name / value / path / expirationDate / httpOnly / secure / sameSite / hostOnly / session / storeId</code>
+      等字段，比特浏览器、AdsPower、Multilogin、Hubstudio、紫鸟等都兼容。
+    </div>
+  </details>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const input = $("input"), output = $("output"), status = $("status");
+
+// 已知 httpOnly 的 Facebook cookies
+const FB_HTTP_ONLY = new Set(["xs", "fr", "sb", "datr", "presence"]);
+// 已知 httpOnly 的通用 cookies
+const GENERIC_HTTP_ONLY = new Set(["xs", "fr", "sb", "datr"]);
+
+$("preset").addEventListener("change", (e) => {
+  $("customDomain").style.display = e.target.value === "__custom__" ? "inline-block" : "none";
+  convert();
+});
+["sameSite", "days", "secure", "autoHttpOnly", "pretty", "customDomain"].forEach(id => {
+  $(id).addEventListener("input", convert);
+  $(id).addEventListener("change", convert);
+});
+input.addEventListener("input", convert);
+$("convert").addEventListener("click", convert);
+
+function setStatus(msg, isErr = false) {
+  status.textContent = msg || "";
+  status.classList.toggle("err", !!isErr);
+}
+
+function getDomain() {
+  const p = $("preset").value;
+  if (p === "__custom__") {
+    const v = $("customDomain").value.trim();
+    return v || ".example.com";
+  }
+  return p;
+}
+
+function parseCookieString(str) {
+  const items = [];
+  str.split(/;\s*/).forEach(pair => {
+    pair = pair.trim();
+    if (!pair) return;
+    const eq = pair.indexOf("=");
+    if (eq === -1) return;
+    const name = pair.slice(0, eq).trim();
+    const value = pair.slice(eq + 1).trim();
+    if (!name) return;
+    items.push({ name, value });
+  });
+  return items;
+}
+
+function convert() {
+  const raw = input.value.trim();
+  if (!raw) { output.value = ""; setStatus(""); $("inMeta").textContent = "0 条"; $("outMeta").textContent = ""; return; }
+
+  try {
+    const items = parseCookieString(raw);
+    const domain = getDomain();
+    const sameSite = $("sameSite").value;
+    const days = parseFloat($("days").value) || 365;
+    const secure = $("secure").checked;
+    const autoHO = $("autoHttpOnly").checked;
+    const expirationDate = Math.floor(Date.now() / 1000) + days * 86400;
+
+    const result = items.map(({ name, value }) => ({
+      domain,
+      expirationDate,
+      hostOnly: false,
+      httpOnly: autoHO ? (FB_HTTP_ONLY.has(name) || GENERIC_HTTP_ONLY.has(name)) : false,
+      name,
+      path: "/",
+      sameSite,
+      secure,
+      session: false,
+      storeId: null,
+      value
+    }));
+
+    output.value = $("pretty").checked
+      ? JSON.stringify(result, null, 2)
+      : JSON.stringify(result);
+
+    $("inMeta").textContent = items.length + " 条";
+    $("outMeta").textContent = output.value.length + " 字符";
+    setStatus(`已生成 ${items.length} 条 Cookie（domain=${domain}）`);
+  } catch (e) {
+    setStatus("转换失败：" + e.message, true);
+  }
+}
+
+$("copy").addEventListener("click", async () => {
+  if (!output.value) return;
+  try {
+    await navigator.clipboard.writeText(output.value);
+    setStatus("已复制到剪贴板");
+  } catch {
+    output.select();
+    document.execCommand("copy");
+    setStatus("已复制");
+  }
+});
+
+$("download").addEventListener("click", () => {
+  if (!output.value) return;
+  const blob = new Blob([output.value], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "cookies.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+$("clear").addEventListener("click", () => {
+  input.value = ""; output.value = "";
+  setStatus(""); $("inMeta").textContent = "0 条"; $("outMeta").textContent = "";
+});
+
+convert();
+</script>
+</body>
+</html>
